@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import type { SessionUser, UserRole } from './types';
+import type { SessionUser, UserRole } from './types.js';
 
 export const SESSION_COOKIE_NAME = 'luxe_admin_session';
 

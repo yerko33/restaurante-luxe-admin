@@ -5,9 +5,9 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
   verifySessionToken,
-} from '../lib/auth';
-import { generateTimeSlots, readStore, writeStore } from '../lib/store';
-import type { SessionUser } from '../lib/types';
+} from '../lib/auth.js';
+import { generateTimeSlots, readStore, writeStore } from '../lib/store.js';
+import type { SessionUser } from '../lib/types.js';
 
 declare global {
   namespace Express {

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { createServer as createViteServer } from 'vite';
 import express from 'express';
-import apiApp from './api/index';
+import apiApp from './api/index.js';
 
 async function start() {
   const app = express();

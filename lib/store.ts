@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { list, put } from '@vercel/blob';
-import type { AdminStore, ScheduleBlock } from './types';
+import type { AdminStore, ScheduleBlock } from './types.js';
 
 const BLOB_PATH = 'restaurante-luxe-admin/store.json';
 const TMP_FILE_PATH = path.join('/tmp', 'restaurante-luxe-admin-store.json');
