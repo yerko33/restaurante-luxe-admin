@@ -4,6 +4,7 @@ import {
   Clock,
   LayoutGrid,
   LogOut,
+  Map as MapIcon,
   MapPin,
   ShieldCheck,
   UserCheck,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import LoginScreen from './components/LoginScreen';
 import ReservationsPanel from './components/ReservationsPanel';
+import TablesFloorView from './components/TablesFloorView';
 import EnvironmentsManager from './components/EnvironmentsManager';
 import SchedulesManager from './components/SchedulesManager';
 import TablesManager from './components/TablesManager';
@@ -23,7 +25,7 @@ import type {
   SessionUser,
 } from '../lib/types';
 
-type AdminTab = 'reservas' | 'ambientes' | 'horarios' | 'mesas';
+type AdminTab = 'reservas' | 'plano' | 'ambientes' | 'horarios' | 'mesas';
 
 export default function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -52,11 +54,15 @@ export default function App() {
         if (schData) setSchedules(schData.schedules || []);
         if (tblData) setTables(tblData.tables || []);
       } else {
-        const resData = await resPromise;
+        const [resData, tblData] = await Promise.all([
+          resPromise,
+          fetch('/api/tables').then((r) => (r.ok ? r.json() : null)),
+        ]);
         if (resData) {
           setReservations(resData.reservations || []);
           setEnvironments(resData.environments || []);
         }
+        if (tblData) setTables(tblData.tables || []);
       }
     } finally {
       setLoadingData(false);
@@ -117,6 +123,7 @@ export default function App() {
 
   const tabs: Array<{ id: AdminTab; label: string; icon: typeof CalendarCheck; adminOnly?: boolean }> = [
     { id: 'reservas', label: 'Reservas', icon: CalendarCheck },
+    { id: 'plano', label: 'Mapa de Mesas', icon: MapIcon },
     { id: 'ambientes', label: 'Ambientes', icon: MapPin, adminOnly: true },
     { id: 'horarios', label: 'Horarios', icon: Clock, adminOnly: true },
     { id: 'mesas', label: 'Mesas', icon: LayoutGrid, adminOnly: true },
@@ -203,6 +210,9 @@ export default function App() {
               environments={environments}
               onStatusChange={handleStatusChange}
             />
+          )}
+          {activeTab === 'plano' && (
+            <TablesFloorView environments={environments} tables={tables} />
           )}
           {activeTab === 'ambientes' && isAdmin && (
             <EnvironmentsManager
