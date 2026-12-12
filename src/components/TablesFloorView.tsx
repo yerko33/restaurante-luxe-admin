@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { MapPin, Users, Compass } from 'lucide-react';
+import FloorTableNode from './FloorTableNode';
 import type { DiningTable, EnvironmentArea } from '../../lib/types';
 
 interface TablesFloorViewProps {
@@ -145,44 +146,26 @@ export default function TablesFloorView({ environments, tables }: TablesFloorVie
           </div>
 
           <div
-            className="relative w-full aspect-[4/3] border border-[#6a6a6a]/60 bg-[#131417] overflow-hidden"
+            className="relative w-full aspect-[4/3] border border-[#6a6a6a]/60 bg-[#111216] overflow-hidden rounded-sm"
             style={{
               backgroundImage:
-                'linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)',
-              backgroundSize: '10% 10%',
+                'radial-gradient(circle at 50% 45%, rgba(212,175,55,0.07) 0%, transparent 65%), linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)',
+              backgroundSize: '100% 100%, 10% 10%, 10% 10%',
             }}
           >
-            {filteredTables.map((t) => {
-              const isHighlighted = highlightedTableId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() =>
-                    setHighlightedTableId(isHighlighted ? null : t.id)
-                  }
-                  style={{ left: `${t.x}%`, top: `${t.y}%` }}
-                  title={`${t.label} · ${t.capacity} personas · ${t.location}`}
-                  className={`-translate-x-1/2 -translate-y-1/2 absolute px-3 py-2 border text-center min-w-[74px] transition-all cursor-pointer ${
-                    STATUS_BADGE_STYLES[t.status]
-                  } ${
-                    isHighlighted
-                      ? 'ring-2 ring-white scale-110 z-20 shadow-xl'
-                      : 'hover:scale-105 z-10'
-                  }`}
-                >
-                  <span className="block text-[11px] font-mono font-bold leading-tight">
-                    {t.code}
-                  </span>
-                  <span className="block text-[10px] text-white/90 truncate max-w-[90px]">
-                    {t.label}
-                  </span>
-                  <span className="block text-[9px] text-white/70 tabular-nums">
-                    {t.capacity} {t.capacity === 1 ? 'pers.' : 'pers.'}
-                  </span>
-                </button>
-              );
-            })}
+            {/* Subtle architectural perimeter frame */}
+            <div className="pointer-events-none absolute inset-3 border border-white/[0.05]" />
+
+            {filteredTables.map((t) => (
+              <FloorTableNode
+                key={t.id}
+                table={t}
+                isHighlighted={highlightedTableId === t.id}
+                onClick={() =>
+                  setHighlightedTableId(highlightedTableId === t.id ? null : t.id)
+                }
+              />
+            ))}
           </div>
 
           {/* Legend */}

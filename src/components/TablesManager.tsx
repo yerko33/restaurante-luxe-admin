@@ -1,5 +1,6 @@
 import { useState, useMemo, FormEvent } from 'react';
 import { Plus, Pencil, Trash2, Check, X, MapPin, Users } from 'lucide-react';
+import FloorTableNode from './FloorTableNode';
 import type { DiningTable, EnvironmentArea } from '../../lib/types';
 
 interface TablesManagerProps {
@@ -289,23 +290,20 @@ export default function TablesManager({
           <p className="text-xs uppercase tracking-widest text-[#d4af37] mb-3">
             Plano del Ambiente ({areaTables.length} mesas)
           </p>
-          <div className="relative w-full aspect-[4/3] border border-[#6a6a6a]/50 bg-[#131417] overflow-hidden">
+          <div
+            className="relative w-full aspect-[4/3] border border-[#6a6a6a]/50 bg-[#111216] overflow-hidden rounded-sm"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 50% 45%, rgba(212,175,55,0.07) 0%, transparent 65%), linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)',
+              backgroundSize: '100% 100%, 10% 10%, 10% 10%',
+            }}
+          >
             {areaTables.map((t) => (
-              <div
+              <FloorTableNode
                 key={t.id}
-                style={{ left: `${t.x}%`, top: `${t.y}%` }}
-                title={`${t.label} (${t.capacity}p) - ${t.location}`}
-                className={`-translate-x-1/2 -translate-y-1/2 absolute px-2.5 py-1.5 border text-center min-w-[60px] ${
-                  t.status === 'available'
-                    ? 'border-emerald-400/60 bg-emerald-500/15 text-white'
-                    : t.status === 'booked'
-                      ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
-                      : 'border-red-400/60 bg-red-500/15 text-red-200'
-                }`}
-              >
-                <span className="block text-[10px] font-mono font-semibold">{t.code}</span>
-                <span className="block text-[9px] text-[#dcdcdc]">{t.capacity}p</span>
-              </div>
+                table={t}
+                interactive={false}
+              />
             ))}
           </div>
         </div>
