@@ -153,8 +153,20 @@ export default function TablesFloorView({ environments, tables }: TablesFloorVie
               backgroundSize: '100% 100%, 10% 10%, 10% 10%',
             }}
           >
-            {/* Subtle architectural perimeter frame */}
+            {/* Subtle architectural perimeter frame & cardinal compass */}
             <div className="pointer-events-none absolute inset-3 border border-white/[0.05]" />
+            <span className="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Norte
+            </span>
+            <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Sur
+            </span>
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Oeste
+            </span>
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Este
+            </span>
 
             {filteredTables.map((t) => (
               <FloorTableNode

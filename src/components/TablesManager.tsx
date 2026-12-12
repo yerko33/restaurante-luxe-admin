@@ -1,20 +1,21 @@
 import { useState, useMemo, useRef, FormEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Plus, Pencil, Trash2, Check, X, MapPin, Users, Move } from 'lucide-react';
 import FloorTableNode from './FloorTableNode';
+import { getZoneLabelFromCoords } from '../utils/floorZones';
 import type { DiningTable, EnvironmentArea } from '../../lib/types';
 
 interface TablesManagerProps {
   environments: EnvironmentArea[];
   tables: DiningTable[];
   onRefresh: () => Promise<void>;
-  onTablePositionChange: (tableId: string, x: number, y: number) => void;
+  onTableUpdate: (tableId: string, patch: Partial<DiningTable>) => void;
 }
 
 export default function TablesManager({
   environments,
   tables,
   onRefresh,
-  onTablePositionChange,
+  onTableUpdate,
 }: TablesManagerProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string>(environments[0]?.id || 'salon');
   const [label, setLabel] = useState('');
@@ -95,34 +96,53 @@ export default function TablesManager({
       return;
     }
 
+    const nextLocation = getZoneLabelFromCoords(finalPos.x, finalPos.y);
+
     // Update parent state immediately so there is zero snap-back
-    onTablePositionChange(targetId, finalPos.x, finalPos.y);
+    onTableUpdate(targetId, {
+      x: finalPos.x,
+      y: finalPos.y,
+      location: nextLocation,
+    });
     setError(null);
 
     try {
       const res = await fetch(`/api/tables/${encodeURIComponent(targetId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ x: finalPos.x, y: finalPos.y }),
+        body: JSON.stringify({
+          x: finalPos.x,
+          y: finalPos.y,
+          location: nextLocation,
+        }),
       });
       if (!res.ok) {
         const data = await res.json();
         setError(data?.error || 'No se pudo guardar la nueva posición de la mesa');
         if (prevTable) {
-          onTablePositionChange(targetId, prevTable.x, prevTable.y);
+          onTableUpdate(targetId, {
+            x: prevTable.x,
+            y: prevTable.y,
+            location: prevTable.location,
+          });
         }
       }
     } catch {
       setError('Error de conexión al guardar la posición de la mesa');
       if (prevTable) {
-        onTablePositionChange(targetId, prevTable.x, prevTable.y);
+        onTableUpdate(targetId, {
+          x: prevTable.x,
+          y: prevTable.y,
+          location: prevTable.location,
+        });
       }
     }
   };
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!activeAreaId || !label.trim() || !location.trim()) return;
+    if (!activeAreaId || !label.trim()) return;
+    const resolvedLocation = location.trim() || getZoneLabelFromCoords(50, 50);
     setSaving(true);
     setError(null);
     try {
@@ -134,7 +154,7 @@ export default function TablesManager({
           label: label.trim(),
           code: code.trim() || undefined,
           capacity: Number(capacity),
-          location: location.trim(),
+          location: resolvedLocation,
           x: 50,
           y: 50,
           status: 'available',
@@ -303,14 +323,13 @@ export default function TablesManager({
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
-              Ubicación
+              Ubicación (opcional)
             </label>
             <input
               type="text"
-              required
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Ej. Ventanal Norte"
+              placeholder="Auto según plano"
               className="w-full bg-[#131417] border border-[#6a6a6a] px-3 py-2 text-sm text-white"
             />
           </div>
@@ -353,6 +372,18 @@ export default function TablesManager({
             }}
           >
             <div className="pointer-events-none absolute inset-3 border border-white/[0.05]" />
+            <span className="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Norte
+            </span>
+            <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Sur
+            </span>
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Oeste
+            </span>
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-[9px] uppercase tracking-[0.25em] text-[#9b9b9b]/80 bg-[#111216]/80 px-2">
+              Este
+            </span>
 
             {areaTables.map((t) => {
               const isDragging = draggingId === t.id;
