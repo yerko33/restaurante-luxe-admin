@@ -35,6 +35,9 @@ export default function TablesManager({
   const floorRef = useRef<HTMLDivElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [pendingPositions, setPendingPositions] = useState<
+    Record<string, { x: number; y: number }>
+  >({});
 
   const activeAreaId = environments.some((e) => e.id === selectedAreaId)
     ? selectedAreaId
@@ -73,11 +76,14 @@ export default function TablesManager({
     if (!draggingId) return;
     const targetId = draggingId;
     const finalPos = dragPos;
+
+    if (finalPos) {
+      setPendingPositions((prev) => ({ ...prev, [targetId]: finalPos }));
+    }
     setDraggingId(null);
     setDragPos(null);
 
     if (!finalPos) return;
-    setSaving(true);
     setError(null);
     try {
       const res = await fetch(`/api/tables/${encodeURIComponent(targetId)}`, {
@@ -92,7 +98,11 @@ export default function TablesManager({
       }
       await onRefresh();
     } finally {
-      setSaving(false);
+      setPendingPositions((prev) => {
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
     }
   };
 
@@ -332,8 +342,13 @@ export default function TablesManager({
 
             {areaTables.map((t) => {
               const isDragging = draggingId === t.id;
+              const pendingPos = pendingPositions[t.id];
               const displayTable =
-                isDragging && dragPos ? { ...t, x: dragPos.x, y: dragPos.y } : t;
+                isDragging && dragPos
+                  ? { ...t, x: dragPos.x, y: dragPos.y }
+                  : pendingPos
+                    ? { ...t, x: pendingPos.x, y: pendingPos.y }
+                    : t;
               return (
                 <FloorTableNode
                   key={t.id}
