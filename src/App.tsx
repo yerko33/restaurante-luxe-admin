@@ -232,6 +232,11 @@ export default function App() {
               environments={environments}
               tables={tables}
               onRefresh={() => loadData(user)}
+              onTablePositionChange={(tableId, x, y) =>
+                setTables((prev) =>
+                  prev.map((t) => (t.id === tableId ? { ...t, x, y } : t))
+                )
+              }
             />
           )}
         </div>

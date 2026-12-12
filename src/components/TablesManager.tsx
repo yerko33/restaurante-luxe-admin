@@ -7,12 +7,14 @@ interface TablesManagerProps {
   environments: EnvironmentArea[];
   tables: DiningTable[];
   onRefresh: () => Promise<void>;
+  onTablePositionChange: (tableId: string, x: number, y: number) => void;
 }
 
 export default function TablesManager({
   environments,
   tables,
   onRefresh,
+  onTablePositionChange,
 }: TablesManagerProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string>(environments[0]?.id || 'salon');
   const [label, setLabel] = useState('');
@@ -31,13 +33,11 @@ export default function TablesManager({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Drag-and-drop state on the floor plan
+  // Smooth drag-and-drop state with grab offset preservation
   const floorRef = useRef<HTMLDivElement>(null);
+  const dragOffsetRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
-  const [pendingPositions, setPendingPositions] = useState<
-    Record<string, { x: number; y: number }>
-  >({});
 
   const activeAreaId = environments.some((e) => e.id === selectedAreaId)
     ? selectedAreaId
@@ -50,41 +50,55 @@ export default function TablesManager({
 
   const clampCoord = (val: number) => Math.max(8, Math.min(92, Math.round(val)));
 
-  const computeCoordsFromPointer = (clientX: number, clientY: number) => {
+  const pointerToPercent = (clientX: number, clientY: number) => {
     const rect = floorRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return null;
-    const x = clampCoord(((clientX - rect.left) / rect.width) * 100);
-    const y = clampCoord(((clientY - rect.top) / rect.height) * 100);
-    return { x, y };
+    return {
+      px: ((clientX - rect.left) / rect.width) * 100,
+      py: ((clientY - rect.top) / rect.height) * 100,
+    };
   };
 
-  const handleTablePointerDown = (tableId: string, e: ReactPointerEvent<HTMLElement>) => {
+  const handleTablePointerDown = (table: DiningTable, e: ReactPointerEvent<HTMLElement>) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    const pos = computeCoordsFromPointer(e.clientX, e.clientY);
-    setDraggingId(tableId);
-    if (pos) setDragPos(pos);
+    const pct = pointerToPercent(e.clientX, e.clientY);
+    if (!pct) return;
+    dragOffsetRef.current = {
+      dx: table.x - pct.px,
+      dy: table.y - pct.py,
+    };
+    setDraggingId(table.id);
+    setDragPos({ x: table.x, y: table.y });
   };
 
   const handleFloorPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!draggingId) return;
-    const pos = computeCoordsFromPointer(e.clientX, e.clientY);
-    if (pos) setDragPos(pos);
+    const pct = pointerToPercent(e.clientX, e.clientY);
+    if (!pct) return;
+    setDragPos({
+      x: clampCoord(pct.px + dragOffsetRef.current.dx),
+      y: clampCoord(pct.py + dragOffsetRef.current.dy),
+    });
   };
 
   const handleFloorPointerUp = async () => {
     if (!draggingId) return;
     const targetId = draggingId;
     const finalPos = dragPos;
+    const prevTable = tables.find((t) => t.id === targetId);
 
-    if (finalPos) {
-      setPendingPositions((prev) => ({ ...prev, [targetId]: finalPos }));
-    }
     setDraggingId(null);
     setDragPos(null);
 
-    if (!finalPos) return;
+    if (!finalPos || (prevTable && prevTable.x === finalPos.x && prevTable.y === finalPos.y)) {
+      return;
+    }
+
+    // Update parent state immediately so there is zero snap-back
+    onTablePositionChange(targetId, finalPos.x, finalPos.y);
     setError(null);
+
     try {
       const res = await fetch(`/api/tables/${encodeURIComponent(targetId)}`, {
         method: 'PATCH',
@@ -94,15 +108,15 @@ export default function TablesManager({
       if (!res.ok) {
         const data = await res.json();
         setError(data?.error || 'No se pudo guardar la nueva posición de la mesa');
-        return;
+        if (prevTable) {
+          onTablePositionChange(targetId, prevTable.x, prevTable.y);
+        }
       }
-      await onRefresh();
-    } finally {
-      setPendingPositions((prev) => {
-        const next = { ...prev };
-        delete next[targetId];
-        return next;
-      });
+    } catch {
+      setError('Error de conexión al guardar la posición de la mesa');
+      if (prevTable) {
+        onTablePositionChange(targetId, prevTable.x, prevTable.y);
+      }
     }
   };
 
@@ -342,13 +356,8 @@ export default function TablesManager({
 
             {areaTables.map((t) => {
               const isDragging = draggingId === t.id;
-              const pendingPos = pendingPositions[t.id];
               const displayTable =
-                isDragging && dragPos
-                  ? { ...t, x: dragPos.x, y: dragPos.y }
-                  : pendingPos
-                    ? { ...t, x: pendingPos.x, y: pendingPos.y }
-                    : t;
+                isDragging && dragPos ? { ...t, x: dragPos.x, y: dragPos.y } : t;
               return (
                 <FloorTableNode
                   key={t.id}
@@ -356,7 +365,7 @@ export default function TablesManager({
                   interactive={false}
                   draggable
                   isHighlighted={isDragging}
-                  onPointerDown={(e) => handleTablePointerDown(t.id, e)}
+                  onPointerDown={(e) => handleTablePointerDown(t, e)}
                 />
               );
             })}

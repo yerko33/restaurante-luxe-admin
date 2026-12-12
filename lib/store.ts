@@ -218,9 +218,10 @@ export async function writeStore(store: AdminStore): Promise<void> {
         addRandomSuffix: false,
         allowOverwrite: true,
         contentType: 'application/json',
+        cacheControlMaxAge: 0,
       });
-    } catch {
-      // Ignore blob write error and persist locally
+    } catch (err) {
+      console.error('Error writing store to Vercel Blob:', err);
     }
   }
 
