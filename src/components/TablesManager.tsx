@@ -1,5 +1,5 @@
-import { useState, useMemo, FormEvent } from 'react';
-import { Plus, Pencil, Trash2, Check, X, MapPin, Users } from 'lucide-react';
+import { useState, useMemo, useRef, FormEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { Plus, Pencil, Trash2, Check, X, MapPin, Users, Move } from 'lucide-react';
 import FloorTableNode from './FloorTableNode';
 import type { DiningTable, EnvironmentArea } from '../../lib/types';
 
@@ -19,8 +19,6 @@ export default function TablesManager({
   const [code, setCode] = useState('');
   const [capacity, setCapacity] = useState(4);
   const [location, setLocation] = useState('');
-  const [posX, setPosX] = useState(50);
-  const [posY, setPosY] = useState(50);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAreaId, setEditAreaId] = useState('');
@@ -28,12 +26,15 @@ export default function TablesManager({
   const [editCode, setEditCode] = useState('');
   const [editCapacity, setEditCapacity] = useState(4);
   const [editLocation, setEditLocation] = useState('');
-  const [editX, setEditX] = useState(50);
-  const [editY, setEditY] = useState(50);
   const [editStatus, setEditStatus] = useState<'available' | 'booked' | 'maintenance'>('available');
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Drag-and-drop state on the floor plan
+  const floorRef = useRef<HTMLDivElement>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
 
   const activeAreaId = environments.some((e) => e.id === selectedAreaId)
     ? selectedAreaId
@@ -43,6 +44,57 @@ export default function TablesManager({
     () => tables.filter((t) => t.areaId === activeAreaId),
     [tables, activeAreaId]
   );
+
+  const clampCoord = (val: number) => Math.max(8, Math.min(92, Math.round(val)));
+
+  const computeCoordsFromPointer = (clientX: number, clientY: number) => {
+    const rect = floorRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return null;
+    const x = clampCoord(((clientX - rect.left) / rect.width) * 100);
+    const y = clampCoord(((clientY - rect.top) / rect.height) * 100);
+    return { x, y };
+  };
+
+  const handleTablePointerDown = (tableId: string, e: ReactPointerEvent<HTMLElement>) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const pos = computeCoordsFromPointer(e.clientX, e.clientY);
+    setDraggingId(tableId);
+    if (pos) setDragPos(pos);
+  };
+
+  const handleFloorPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!draggingId) return;
+    const pos = computeCoordsFromPointer(e.clientX, e.clientY);
+    if (pos) setDragPos(pos);
+  };
+
+  const handleFloorPointerUp = async () => {
+    if (!draggingId) return;
+    const targetId = draggingId;
+    const finalPos = dragPos;
+    setDraggingId(null);
+    setDragPos(null);
+
+    if (!finalPos) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tables/${encodeURIComponent(targetId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: finalPos.x, y: finalPos.y }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data?.error || 'No se pudo guardar la nueva posición de la mesa');
+        return;
+      }
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -59,8 +111,8 @@ export default function TablesManager({
           code: code.trim() || undefined,
           capacity: Number(capacity),
           location: location.trim(),
-          x: Number(posX),
-          y: Number(posY),
+          x: 50,
+          y: 50,
           status: 'available',
         }),
       });
@@ -86,8 +138,6 @@ export default function TablesManager({
     setEditCode(table.code);
     setEditCapacity(table.capacity);
     setEditLocation(table.location);
-    setEditX(table.x);
-    setEditY(table.y);
     setEditStatus(table.status);
     setError(null);
   };
@@ -105,8 +155,6 @@ export default function TablesManager({
           code: editCode.trim(),
           capacity: Number(editCapacity),
           location: editLocation.trim(),
-          x: Number(editX),
-          y: Number(editY),
           status: editStatus,
         }),
       });
@@ -149,7 +197,7 @@ export default function TablesManager({
         </span>
         <h2 className="font-display text-3xl text-white">Mesas por Ambiente</h2>
         <p className="text-sm text-[#9b9b9b] mt-1">
-          Agrega, edita o elimina mesas asignadas a cada ambiente, incluyendo su capacidad y ubicación.
+          Agrega, edita o elimina mesas asignadas a cada ambiente y arrástralas directamente sobre el plano para ubicarlas.
         </p>
       </div>
 
@@ -189,7 +237,7 @@ export default function TablesManager({
         <h3 className="text-xs uppercase tracking-widest text-white font-semibold">
           Agregar Mesa en {environments.find((e) => e.id === activeAreaId)?.name || 'Ambiente'}
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div>
             <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
               Nombre de mesa
@@ -229,7 +277,7 @@ export default function TablesManager({
               className="w-full bg-[#131417] border border-[#6a6a6a] px-3 py-2 text-sm text-white"
             />
           </div>
-          <div className="lg:col-span-2">
+          <div>
             <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
               Ubicación
             </label>
@@ -238,44 +286,15 @@ export default function TablesManager({
               required
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Ej. Ventanal Norte / Esquina Privada"
-              className="w-full bg-[#131417] border border-[#6a6a6a] px-3 py-2 text-sm text-white"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-          <div>
-            <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
-              Posición X en plano (%)
-            </label>
-            <input
-              type="number"
-              min={5}
-              max={95}
-              value={posX}
-              onChange={(e) => setPosX(Number(e.target.value))}
+              placeholder="Ej. Ventanal Norte"
               className="w-full bg-[#131417] border border-[#6a6a6a] px-3 py-2 text-sm text-white"
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
-              Posición Y en plano (%)
-            </label>
-            <input
-              type="number"
-              min={5}
-              max={95}
-              value={posY}
-              onChange={(e) => setPosY(Number(e.target.value))}
-              className="w-full bg-[#131417] border border-[#6a6a6a] px-3 py-2 text-sm text-white"
-            />
-          </div>
-          <div className="col-span-2">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-[#131417] hover:bg-[#dcdcdc] text-xs font-semibold uppercase tracking-widest transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-[#131417] hover:bg-[#dcdcdc] text-xs font-semibold uppercase tracking-widest transition-colors cursor-pointer disabled:opacity-50"
             >
               <Plus className="size-4" />
               Agregar Mesa
@@ -284,31 +303,52 @@ export default function TablesManager({
         </div>
       </form>
 
-      {/* Floor Map Preview + Table List */}
+      {/* Interactive Drag-and-Drop Floor Plan + Table List */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 border border-[#6a6a6a]/70 bg-[#17191d] p-5">
-          <p className="text-xs uppercase tracking-widest text-[#d4af37] mb-3">
-            Plano del Ambiente ({areaTables.length} mesas)
-          </p>
+        <div className="lg:col-span-6 border border-[#6a6a6a]/70 bg-[#17191d] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs uppercase tracking-widest text-[#d4af37]">
+              Plano del Ambiente ({areaTables.length} mesas)
+            </p>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#9b9b9b]">
+              <Move className="size-3.5 text-[#d4af37]" />
+              Arrastra una mesa para moverla
+            </span>
+          </div>
+
           <div
-            className="relative w-full aspect-[4/3] border border-[#6a6a6a]/50 bg-[#111216] overflow-hidden rounded-sm"
+            ref={floorRef}
+            onPointerMove={handleFloorPointerMove}
+            onPointerUp={handleFloorPointerUp}
+            onPointerCancel={handleFloorPointerUp}
+            className="relative w-full aspect-[4/3] border border-[#6a6a6a]/50 bg-[#111216] overflow-hidden rounded-sm touch-none"
             style={{
               backgroundImage:
                 'radial-gradient(circle at 50% 45%, rgba(212,175,55,0.07) 0%, transparent 65%), linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)',
               backgroundSize: '100% 100%, 10% 10%, 10% 10%',
             }}
           >
-            {areaTables.map((t) => (
-              <FloorTableNode
-                key={t.id}
-                table={t}
-                interactive={false}
-              />
-            ))}
+            <div className="pointer-events-none absolute inset-3 border border-white/[0.05]" />
+
+            {areaTables.map((t) => {
+              const isDragging = draggingId === t.id;
+              const displayTable =
+                isDragging && dragPos ? { ...t, x: dragPos.x, y: dragPos.y } : t;
+              return (
+                <FloorTableNode
+                  key={t.id}
+                  table={displayTable}
+                  interactive={false}
+                  draggable
+                  isHighlighted={isDragging}
+                  onPointerDown={(e) => handleTablePointerDown(t.id, e)}
+                />
+              );
+            })}
           </div>
         </div>
 
-        <div className="lg:col-span-7 space-y-3">
+        <div className="lg:col-span-6 space-y-3">
           {areaTables.length === 0 ? (
             <div className="border border-[#6a6a6a]/70 bg-[#17191d] p-8 text-center text-sm text-[#9b9b9b]">
               No hay mesas asignadas a este ambiente todavía.
@@ -409,35 +449,6 @@ export default function TablesManager({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3 max-w-xs">
-                        <div>
-                          <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
-                            X (%)
-                          </label>
-                          <input
-                            type="number"
-                            min={5}
-                            max={95}
-                            value={editX}
-                            onChange={(e) => setEditX(Number(e.target.value))}
-                            className="w-full bg-[#131417] border border-[#6a6a6a] px-2.5 py-1.5 text-xs text-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] uppercase tracking-widest text-[#9b9b9b] mb-1">
-                            Y (%)
-                          </label>
-                          <input
-                            type="number"
-                            min={5}
-                            max={95}
-                            value={editY}
-                            onChange={(e) => setEditY(Number(e.target.value))}
-                            className="w-full bg-[#131417] border border-[#6a6a6a] px-2.5 py-1.5 text-xs text-white"
-                          />
-                        </div>
-                      </div>
-
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -474,7 +485,7 @@ export default function TablesManager({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="size-3.5 text-[#9b9b9b]" />
-                            {table.location} ({table.x}%, {table.y}%)
+                            {table.location}
                           </span>
                         </div>
                       </div>

@@ -41,21 +41,18 @@ export default function App() {
   const loadData = useCallback(async (currentUser: SessionUser) => {
     setLoadingData(true);
     try {
-      const resPromise = fetch('/api/reservations').then((r) => (r.ok ? r.json() : null));
       if (currentUser.role === 'admin') {
-        const [resData, envData, schData, tblData] = await Promise.all([
-          resPromise,
+        const [envData, schData, tblData] = await Promise.all([
           fetch('/api/environments').then((r) => (r.ok ? r.json() : null)),
           fetch('/api/schedules').then((r) => (r.ok ? r.json() : null)),
           fetch('/api/tables').then((r) => (r.ok ? r.json() : null)),
         ]);
-        if (resData) setReservations(resData.reservations || []);
         if (envData) setEnvironments(envData.environments || []);
         if (schData) setSchedules(schData.schedules || []);
         if (tblData) setTables(tblData.tables || []);
       } else {
         const [resData, tblData] = await Promise.all([
-          resPromise,
+          fetch('/api/reservations').then((r) => (r.ok ? r.json() : null)),
           fetch('/api/tables').then((r) => (r.ok ? r.json() : null)),
         ]);
         if (resData) {
@@ -75,6 +72,7 @@ export default function App() {
       .then((data) => {
         if (data?.user) {
           setUser(data.user);
+          setActiveTab(data.user.role === 'admin' ? 'ambientes' : 'reservas');
           loadData(data.user);
         }
       })
@@ -83,7 +81,7 @@ export default function App() {
 
   const handleLogin = (loggedUser: SessionUser) => {
     setUser(loggedUser);
-    setActiveTab('reservas');
+    setActiveTab(loggedUser.role === 'admin' ? 'ambientes' : 'reservas');
     loadData(loggedUser);
   };
 
@@ -121,12 +119,17 @@ export default function App() {
 
   const isAdmin = user.role === 'admin';
 
-  const tabs: Array<{ id: AdminTab; label: string; icon: typeof CalendarCheck; adminOnly?: boolean }> = [
-    { id: 'reservas', label: 'Reservas', icon: CalendarCheck },
-    { id: 'plano', label: 'Mapa de Mesas', icon: MapIcon },
-    { id: 'ambientes', label: 'Ambientes', icon: MapPin, adminOnly: true },
-    { id: 'horarios', label: 'Horarios', icon: Clock, adminOnly: true },
-    { id: 'mesas', label: 'Mesas', icon: LayoutGrid, adminOnly: true },
+  const tabs: Array<{
+    id: AdminTab;
+    label: string;
+    icon: typeof CalendarCheck;
+    role: 'admin' | 'receptionist';
+  }> = [
+    { id: 'reservas', label: 'Reservas', icon: CalendarCheck, role: 'receptionist' },
+    { id: 'plano', label: 'Mapa de Mesas', icon: MapIcon, role: 'receptionist' },
+    { id: 'ambientes', label: 'Ambientes', icon: MapPin, role: 'admin' },
+    { id: 'horarios', label: 'Horarios', icon: Clock, role: 'admin' },
+    { id: 'mesas', label: 'Mesas', icon: LayoutGrid, role: 'admin' },
   ];
 
   return (
@@ -178,7 +181,7 @@ export default function App() {
       <nav className="border-b border-[#6a6a6a]/50 bg-[#131417] px-[5%]">
         <div className="max-w-7xl mx-auto flex flex-wrap gap-2 py-3">
           {tabs
-            .filter((t) => !t.adminOnly || isAdmin)
+            .filter((t) => (isAdmin ? t.role === 'admin' : t.role === 'receptionist'))
             .map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -204,14 +207,14 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 px-[5%] py-8">
         <div className="max-w-7xl mx-auto">
-          {activeTab === 'reservas' && (
+          {activeTab === 'reservas' && !isAdmin && (
             <ReservationsPanel
               reservations={reservations}
               environments={environments}
               onStatusChange={handleStatusChange}
             />
           )}
-          {activeTab === 'plano' && (
+          {activeTab === 'plano' && !isAdmin && (
             <TablesFloorView environments={environments} tables={tables} />
           )}
           {activeTab === 'ambientes' && isAdmin && (

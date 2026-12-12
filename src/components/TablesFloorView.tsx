@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { MapPin, Users, Compass } from 'lucide-react';
+import { MapPin, Users } from 'lucide-react';
 import FloorTableNode from './FloorTableNode';
 import type { DiningTable, EnvironmentArea } from '../../lib/types';
 
@@ -231,10 +231,6 @@ export default function TablesFloorView({ environments, tables }: TablesFloorVie
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="size-3.5 text-[#9b9b9b]" />
                       {table.location}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[#9b9b9b] tabular-nums">
-                      <Compass className="size-3.5" />
-                      {table.x}%, {table.y}%
                     </span>
                   </div>
                 </button>

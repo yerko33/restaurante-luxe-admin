@@ -1,10 +1,13 @@
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { DiningTable } from '../../lib/types';
 
 interface FloorTableNodeProps {
   table: DiningTable;
   isHighlighted?: boolean;
   onClick?: () => void;
+  onPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
   interactive?: boolean;
+  draggable?: boolean;
 }
 
 const STATUS_THEMES: Record<
@@ -44,7 +47,9 @@ export default function FloorTableNode({
   table,
   isHighlighted = false,
   onClick,
+  onPointerDown,
   interactive = true,
+  draggable = false,
 }: FloorTableNodeProps) {
   const theme = STATUS_THEMES[table.status];
   const isBarStool = table.areaId === 'barra' || table.capacity <= 1;
@@ -56,10 +61,15 @@ export default function FloorTableNode({
   return (
     <Wrapper
       {...(interactive ? { type: 'button' as const, onClick } : {})}
+      onPointerDown={onPointerDown}
       style={{ left: `${table.x}%`, top: `${table.y}%` }}
       title={`${table.label} · ${table.capacity} pers. · ${table.location}`}
-      className={`-translate-x-1/2 -translate-y-1/2 absolute group flex flex-col items-center select-none transition-transform duration-200 ${
-        interactive ? 'cursor-pointer' : ''
+      className={`-translate-x-1/2 -translate-y-1/2 absolute group flex flex-col items-center select-none touch-none transition-transform duration-150 ${
+        draggable
+          ? 'cursor-grab active:cursor-grabbing'
+          : interactive
+            ? 'cursor-pointer'
+            : ''
       } ${isHighlighted ? 'scale-115 z-30' : 'hover:scale-108 z-10 hover:z-20'}`}
     >
       {/* Top-down Table + Chairs Silhouette */}
